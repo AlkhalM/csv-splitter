@@ -1,0 +1,909 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CSV Splitter | Historical Data Tools</title>
+<style>
+:root {
+  --bg: #0b1120;
+  --panel: #141e30;
+  --panel2: #1b2940;
+  --line: #2c3b52;
+  --text: #edf3fb;
+  --muted: #91a1b7;
+  --accent: #55c7a1;
+  --blue: #6ca7ff;
+  --danger: #ff7777;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 35px 16px;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.6 Arial, sans-serif;
+}
+main { max-width: 900px; margin: auto; }
+header { margin-bottom: 28px; }
+h1 { font-size: 31px; margin: 0 0 5px; }
+h2 { font-size: 19px; margin: 0 0 16px; }
+h3 { font-size: 16px; margin: 0 0 12px; }
+p { color: var(--muted); }
+.brand { color: var(--accent); font-weight: bold; }
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 23px;
+  margin-bottom: 19px;
+}
+.step {
+  display: inline-block;
+  background: #203d3d;
+  color: var(--accent);
+  border-radius: 20px;
+  padding: 4px 11px;
+  font-size: 12px;
+  font-weight: bold;
+  margin-bottom: 12px;
+}
+label { display: block; font-weight: bold; margin-bottom: 7px; }
+input[type="number"], input[type="file"] {
+  width: 100%;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 12px;
+  margin-bottom: 17px;
+}
+input[type="checkbox"] { accent-color: var(--accent); }
+.small { font-size: 12px; color: var(--muted); }
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 10px 0;
+}
+.option input { margin-top: 5px; }
+button {
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #071b15;
+  padding: 13px 20px;
+  font-weight: bold;
+  cursor: pointer;
+  font-size: 14px;
+}
+button.secondary {
+  background: var(--panel2);
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+button:disabled { opacity: .45; cursor: not-allowed; }
+button:hover:not(:disabled) { filter: brightness(1.1); }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 14px;
+}
+.stat {
+  background: var(--panel2);
+  border-radius: 9px;
+  padding: 14px;
+}
+.stat small { display: block; color: var(--muted); }
+.stat strong { font-size: 21px; display: block; margin-top: 4px; }
+.hidden { display: none !important; }
+.note {
+  background: #142c31;
+  border-left: 3px solid var(--accent);
+  padding: 12px;
+  border-radius: 5px;
+  color: #c9eadd;
+  font-size: 13px;
+  margin: 15px 0;
+}
+.warning {
+  background: #382b1c;
+  border-left: 3px solid #e6ae5c;
+  padding: 12px;
+  border-radius: 5px;
+  color: #f5d6a4;
+  font-size: 13px;
+  margin: 15px 0;
+}
+.status { color: var(--muted); margin-top: 13px; font-size: 13px; }
+.progress {
+  height: 9px;
+  background: var(--panel2);
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 15px 0 8px;
+}
+.progress div {
+  background: var(--accent);
+  height: 100%;
+  width: 0%;
+  transition: width .15s;
+}
+.table-wrap { overflow-x: auto; margin-top: 16px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th,td { text-align: left; padding: 10px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); }
+footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px; }
+@media(max-width:600px) {
+  .grid { grid-template-columns: 1fr; }
+  .card { padding:17px; }
+  h1 { font-size:25px; }
+}
+</style>
+</head>
+
+<body>
+<main>
+<header>
+  <div class="brand">HISTORICAL DATA UTILITIES</div>
+  <h1>CSV Splitter</h1>
+  <p>Split large historical trading data files into smaller CSV files without changing the original data.</p>
+</header>
+
+<section class="card">
+  <span class="step">STEP 01</span>
+  <h2>Prepare the split</h2>
+
+  <label for="fileInput">1. Select your original CSV file</label>
+  <input id="fileInput" type="file" accept=".csv,text/csv">
+
+  <div class="grid">
+    <div>
+      <label for="maxMB">2. Maximum size per output file (MB)</label>
+      <input id="maxMB" type="number" min="0.01" max="4096"
+             step="0.01" value="30">
+      <div class="small">The limit includes the repeated heading row. 1 MB = 1,000,000 bytes.</div>
+    </div>
+    <div>
+      <label>3. File naming</label>
+      <div class="stat">
+        <strong>Automatic</strong>
+        <small>Original filename + part number</small>
+      </div>
+    </div>
+  </div>
+
+  <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
+
+  <h3>4. Heading row settings</h3>
+
+  <div class="option">
+    <input id="repeatHeader" type="checkbox" checked>
+    <label for="repeatHeader" style="margin:0">
+      Repeat the selected heading row in every split file
+    </label>
+  </div>
+
+  <label for="headerRow">Heading row number (starting at 1)</label>
+  <input id="headerRow" type="number" min="1" step="1" value="1">
+
+  <div class="note">
+    Example: If your column headings are on row 1, leave the value as 1.
+    If they are on row 3, enter 3. The selected row will be copied to
+    the beginning of every output part.
+  </div>
+
+  <div class="warning">
+    When you select a heading row other than row 1, its original occurrence
+    is retained in the first part as well as being copied to the top.
+    This preserves the original records. The extra heading copies are intentional.
+  </div>
+
+  <button id="prepareBtn">Prepare split &amp; show output information</button>
+
+  <div id="prepareProgress" class="hidden">
+    <div class="progress"><div id="prepareBar"></div></div>
+    <div id="prepareStatus" class="status">Preparing...</div>
+  </div>
+</section>
+
+<section id="results" class="card hidden">
+  <span class="step">PREPARATION COMPLETE</span>
+  <h2>Output information</h2>
+
+  <div class="grid">
+    <div class="stat">
+      <small>Original file size</small>
+      <strong id="originalSize">-</strong>
+    </div>
+    <div class="stat">
+      <small>Original CSV records</small>
+      <strong id="recordCount">-</strong>
+    </div>
+    <div class="stat">
+      <small>Required output files</small>
+      <strong id="partCount">-</strong>
+    </div>
+    <div class="stat">
+      <small>Combined CSV output size</small>
+      <strong id="outputSize">-</strong>
+    </div>
+  </div>
+
+  <div id="headingInfo" class="note hidden"></div>
+
+  <h3 style="margin-top:22px">Output file preview</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>File</th>
+          <th>Size</th>
+          <th>Source records</th>
+          <th>Validation</th>
+        </tr>
+      </thead>
+      <tbody id="partsTable"></tbody>
+    </table>
+  </div>
+  <div id="tableNote" class="small"></div>
+</section>
+
+<section id="exportSection" class="card hidden">
+  <span class="step">STEP 02</span>
+  <h2>Export the split files</h2>
+
+  <p>
+    Select the destination folder on your computer. The website will
+    create a folder containing all individual CSV files and the ZIP archive.
+  </p>
+
+  <div class="note">
+    No CSV upload is required. The files are read and processed locally
+    in your browser.
+  </div>
+
+  <button id="exportBtn">Choose destination folder &amp; export</button>
+
+  <div id="exportProgress" class="hidden">
+    <div class="progress"><div id="exportBar"></div></div>
+    <div id="exportStatus" class="status">Exporting...</div>
+  </div>
+
+  <div id="exportSuccess" class="note hidden"></div>
+</section>
+
+<footer>
+  CSV Splitter · Local browser processing · Historical market data
+</footer>
+</main>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+
+let selectedFile = null;
+let prepared = null;
+let busy = false;
+
+function formatBytes(bytes) {
+  if (bytes < 1000) return bytes + " B";
+  if (bytes < 1_000_000) return (bytes / 1000).toFixed(2) + " KB";
+  if (bytes < 1_000_000_000)
+    return (bytes / 1_000_000).toFixed(2) + " MB";
+  return (bytes / 1_000_000_000).toFixed(2) + " GB";
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, ch => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;",
+    '"':"&quot;", "'":"&#39;"
+  })[ch]);
+}
+
+function setProgress(bar, status, percent, message) {
+  $(bar).style.width = Math.max(0,Math.min(100,percent)) + "%";
+  $(status).textContent = message;
+}
+
+/*
+  Read CSV records at byte level.
+
+  This avoids decoding/re-encoding the file, preserving all original
+  timestamps, numerical precision, delimiters and line endings.
+
+  Supports LF, CRLF, CR and standard double-quoted CSV fields,
+  including escaped double quotes and embedded newlines.
+*/
+async function scanRecords(file, onRecord, onProgress) {
+  const reader = file.stream().getReader();
+
+  let offset = 0;
+  let recordStart = 0;
+  let rows = 0;
+  let inQuotes = false;
+  let pendingQuote = false;
+  let pendingCR = false;
+
+  try {
+    while (true) {
+      const {value, done} = await reader.read();
+      if (done) break;
+
+      const chunk = value;
+      let i = 0;
+
+      if (pendingQuote) {
+        if (chunk.length > 0 && chunk[0] === 34) {
+          i = 1;
+        } else {
+          inQuotes = false;
+        }
+        pendingQuote = false;
+      }
+
+      while (i < chunk.length) {
+
+        if (pendingCR) {
+          let boundary;
+
+          if (chunk[i] === 10) {
+            i++;
+            boundary = offset + i;
+          } else {
+            boundary = offset + i;
+          }
+
+          rows++;
+          onRecord(recordStart, boundary, rows);
+          recordStart = boundary;
+          pendingCR = false;
+
+          if (chunk[i - 1] === 10) continue;
+        }
+
+        if (i >= chunk.length) break;
+
+        const b = chunk[i];
+
+        if (b === 34) {
+          if (!inQuotes) {
+            inQuotes = true;
+            i++;
+          } else if (i + 1 < chunk.length) {
+            if (chunk[i + 1] === 34) {
+              i += 2;
+            } else {
+              inQuotes = false;
+              i++;
+            }
+          } else {
+            pendingQuote = true;
+            i++;
+          }
+          continue;
+        }
+
+        if (!inQuotes && b === 13) {
+          pendingCR = true;
+          i++;
+          continue;
+        }
+
+        if (!inQuotes && b === 10) {
+          const boundary = offset + i + 1;
+          rows++;
+          onRecord(recordStart, boundary, rows);
+          recordStart = boundary;
+          i++;
+          continue;
+        }
+
+        i++;
+      }
+
+      offset += chunk.length;
+
+      if (onProgress) onProgress(offset, file.size);
+    }
+
+    if (pendingQuote) {
+      inQuotes = false;
+    }
+
+    if (inQuotes) {
+      throw new Error(
+        "The CSV contains an unterminated quoted field. " +
+        "Check the original CSV structure."
+      );
+    }
+
+    if (pendingCR) {
+      rows++;
+      onRecord(recordStart, offset, rows);
+      recordStart = offset;
+    }
+
+    if (recordStart < offset) {
+      rows++;
+      onRecord(recordStart, offset, rows);
+    }
+
+    if (offset !== file.size) {
+      throw new Error("File reading verification failed.");
+    }
+
+    return rows;
+
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+function safeStem(filename) {
+  const withoutExtension = filename.replace(/\.[^.]+$/, "");
+  return withoutExtension
+    .replace(/[<>:"/\\|?*\x00-\x1F]/g, "_")
+    .replace(/[. ]+$/g, "") || "CSV";
+}
+
+function invalidate() {
+  prepared = null;
+  $("results").classList.add("hidden");
+  $("exportSection").classList.add("hidden");
+  $("exportBtn").disabled = true;
+}
+
+$("fileInput").addEventListener("change", e => {
+  selectedFile = e.target.files[0] || null;
+  invalidate();
+});
+
+["maxMB","headerRow","repeatHeader"].forEach(id => {
+  $(id).addEventListener("change", invalidate);
+});
+
+$("repeatHeader").addEventListener("change", () => {
+  $("headerRow").disabled = !$("repeatHeader").checked;
+});
+
+async function prepareSplit() {
+  if (busy) return;
+
+  const file = selectedFile;
+
+  if (!file) {
+    alert("Please select a CSV file first.");
+    return;
+  }
+
+  const maxMB = Number($("maxMB").value);
+  const maxBytes = Math.floor(maxMB * 1_000_000);
+  const repeat = $("repeatHeader").checked;
+  const headerRow = Number($("headerRow").value);
+
+  if (!Number.isFinite(maxMB) || maxMB <= 0 || maxMB > 4096) {
+    alert("Enter a valid maximum size between 0 and 4096 MB.");
+    return;
+  }
+
+  if (repeat && (!Number.isInteger(headerRow) || headerRow < 1)) {
+    alert("Enter a valid heading row number.");
+    return;
+  }
+
+  busy = true;
+  $("prepareBtn").disabled = true;
+  $("results").classList.add("hidden");
+  $("exportSection").classList.add("hidden");
+  $("prepareProgress").classList.remove("hidden");
+
+  try {
+    setProgress("prepareBar","prepareStatus",0,"Scanning the original CSV...");
+
+    let heading = null;
+
+    // PASS 1: Find the selected heading and count source records.
+    const recordCount = await scanRecords(
+      file,
+      (start,end,row) => {
+        if (repeat && row === headerRow) {
+          heading = {start,end,length:end-start};
+        }
+      },
+      (done,total) => {
+        setProgress(
+          "prepareBar","prepareStatus",
+          45 * done / Math.max(total,1),
+          "Reading CSV records: " + formatBytes(done) +
+          " / " + formatBytes(total)
+        );
+      }
+    );
+
+    if (recordCount === 0) {
+      throw new Error("The selected CSV file is empty.");
+    }
+
+    if (repeat && !heading) {
+      throw new Error(
+        "The selected heading row does not exist. " +
+        "The file contains " + recordCount + " records."
+      );
+    }
+
+    const headingLength = repeat ? heading.length : 0;
+    const stem = safeStem(file.name);
+
+    const parts = [];
+    let current = null;
+
+    function beginPart(start,end,rowNumber,partNumber,recordLength) {
+      const prefixBytes = repeat
+        ? ((partNumber === 1 && headerRow === 1) ? 0 : headingLength)
+        : 0;
+
+      const size = prefixBytes + recordLength;
+
+      if (size > maxBytes) {
+        throw new Error(
+          "A single CSV record plus its heading is larger than " +
+          maxMB + " MB. Increase the maximum file size."
+        );
+      }
+
+      return {
+        start,
+        end,
+        startRow: rowNumber,
+        endRow: rowNumber,
+        recordCount: 1,
+        rawBytes: recordLength,
+        prefixBytes,
+        size
+      };
+    }
+
+    // PASS 2: Calculate exact record-boundary ranges.
+    await scanRecords(
+      file,
+      (start,end,rowNumber) => {
+        const length = end-start;
+
+        if (!current) {
+          current = beginPart(start,end,rowNumber,1,length);
+          return;
+        }
+
+        if (current.size + length > maxBytes) {
+          parts.push(current);
+          current = beginPart(
+            start,end,rowNumber,parts.length+1,length
+          );
+          return;
+        }
+
+        current.end = end;
+        current.endRow = rowNumber;
+        current.recordCount++;
+        current.rawBytes += length;
+        current.size += length;
+      },
+      (done,total) => {
+        setProgress(
+          "prepareBar","prepareStatus",
+          45 + 45 * done / Math.max(total,1),
+          "Calculating output parts: " + formatBytes(done) +
+          " / " + formatBytes(total)
+        );
+      }
+    );
+
+    if (current) parts.push(current);
+
+    // Verify that the source was divided into continuous ranges.
+    let cursor = 0;
+    let countedRows = 0;
+    let totalOutputBytes = 0;
+
+    for (const part of parts) {
+      if (part.start !== cursor) {
+        throw new Error("Internal record range verification failed.");
+      }
+      if (part.size > maxBytes) {
+        throw new Error("An output part exceeds the selected size limit.");
+      }
+
+      cursor = part.end;
+      countedRows += part.recordCount;
+      totalOutputBytes += part.size;
+    }
+
+    if (cursor !== file.size || countedRows !== recordCount) {
+      throw new Error("Source records or byte coverage verification failed.");
+    }
+
+    const digits = Math.max(2,String(parts.length).length);
+
+    parts.forEach((part,index) => {
+      part.filename =
+        stem + "_part_" + String(index+1).padStart(digits,"0") + ".csv";
+    });
+
+    prepared = {
+      file,
+      maxMB,
+      maxBytes,
+      repeat,
+      headerRow,
+      heading,
+      headingLength,
+      recordCount,
+      parts,
+      stem,
+      zipName: stem + "_parts.zip",
+      totalOutputBytes
+    };
+
+    $("originalSize").textContent = formatBytes(file.size);
+    $("recordCount").textContent = recordCount.toLocaleString();
+    $("partCount").textContent = parts.length.toLocaleString();
+    $("outputSize").textContent = formatBytes(totalOutputBytes);
+
+    if (repeat) {
+      const snippet = file.slice(
+        heading.start,
+        Math.min(heading.end,heading.start+1500)
+      );
+      const preview = await snippet.text();
+
+      $("headingInfo").textContent =
+        "Heading row " + headerRow +
+        " will be copied to every output part. Preview: " +
+        preview.replace(/[\r\n]+/g," ").slice(0,150);
+
+      $("headingInfo").classList.remove("hidden");
+    } else {
+      $("headingInfo").classList.add("hidden");
+    }
+
+    const tbody = $("partsTable");
+    tbody.innerHTML = "";
+
+    const showParts = parts.length <= 100
+      ? parts
+      : [...parts.slice(0,50), ...parts.slice(-5)];
+
+    showParts.forEach((part,index) => {
+      const actualIndex = parts.indexOf(part);
+      const tr = document.createElement("tr");
+
+      tr.innerHTML =
+        "<td>" + escapeHTML(part.filename) + "</td>" +
+        "<td>" + formatBytes(part.size) + "</td>" +
+        "<td>" + part.recordCount.toLocaleString() + "</td>" +
+        "<td style='color:var(--accent)'>Within limit</td>";
+
+      tbody.appendChild(tr);
+
+      if (parts.length > 100 && index === 49) {
+        const more = document.createElement("tr");
+        more.innerHTML = "<td colspan='4' style='color:var(--muted)'>" +
+          " ... " + (parts.length-55) + " additional files ... </td>";
+        tbody.appendChild(more);
+      }
+    });
+
+    $("tableNote").textContent =
+      "The output size includes all repeated heading copies. " +
+      "Every original source byte is assigned to exactly one part.";
+
+    $("results").classList.remove("hidden");
+    $("exportSection").classList.remove("hidden");
+    $("exportBtn").disabled = false;
+
+    setProgress(
+      "prepareBar","prepareStatus",100,
+      "Preparation complete. All calculated parts are within the size limit."
+    );
+
+  } catch (error) {
+    alert("Preparation failed:\n" + error.message);
+    setProgress("prepareBar","prepareStatus",0,"Preparation failed.");
+  } finally {
+    busy = false;
+    $("prepareBtn").disabled = false;
+  }
+}
+
+$("prepareBtn").addEventListener("click",prepareSplit);
+
+async function createUniqueDirectory(parent,name) {
+  let suffix = 1;
+
+  while (suffix < 10000) {
+    const candidate = suffix === 1 ? name : name + "_" + suffix;
+
+    try {
+      await parent.getDirectoryHandle(candidate);
+      suffix++;
+    } catch (error) {
+      if (error.name !== "NotFoundError") throw error;
+      return parent.getDirectoryHandle(candidate,{create:true});
+    }
+  }
+
+  throw new Error("Could not create a unique output folder.");
+}
+
+async function exportSplit() {
+  if (busy || !prepared) return;
+
+  if (!window.showDirectoryPicker) {
+    alert(
+      "Folder export requires a browser that supports the File System " +
+      "Access API. Please use a current version of Google Chrome or Microsoft Edge."
+    );
+    return;
+  }
+
+  busy = true;
+  $("exportBtn").disabled = true;
+  $("exportProgress").classList.remove("hidden");
+  $("exportSuccess").classList.add("hidden");
+
+  let zipWritable = null;
+
+  try {
+    // STEP 2: User selects the output location.
+    const parent = await window.showDirectoryPicker({
+      id:"csv-splitter-output",
+      mode:"readwrite"
+    });
+
+    const outputFolder = await createUniqueDirectory(
+      parent,prepared.stem + "_parts"
+    );
+
+    setProgress("exportBar","exportStatus",0,"Preparing output folder...");
+
+    // Load ZIP writer only when the user exports.
+    const {ZipWriter} = await import(
+      "https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.8.21/index.min.js"
+    );
+
+    const zipHandle = await outputFolder.getFileHandle(
+      prepared.zipName,{create:true}
+    );
+
+    zipWritable = await zipHandle.createWritable();
+
+    // ZIP entries are streamed. Nothing requires loading the complete
+    // original CSV or the complete ZIP into memory.
+    const zipWriter = new ZipWriter(zipWritable,{level:1});
+
+    const file = prepared.file;
+    const total = file.size;
+    let processed = 0;
+    const savedSizes = [];
+
+    for (let index=0; index<prepared.parts.length; index++) {
+      const part = prepared.parts[index];
+
+      const csvHandle = await outputFolder.getFileHandle(
+        part.filename,{create:true}
+      );
+
+      const csvWritable = await csvHandle.createWritable();
+
+      // Construct a streaming Blob from the original heading bytes
+      // and the exact original record range.
+      const sourceSlice = file.slice(part.start,part.end);
+
+      let outputBlob;
+
+      if (part.prefixBytes > 0) {
+        const headingSlice = file.slice(
+          prepared.heading.start,prepared.heading.end
+        );
+
+        outputBlob = new Blob(
+          [headingSlice,sourceSlice],
+          {type:"text/csv"}
+        );
+      } else {
+        outputBlob = sourceSlice;
+      }
+
+      if (outputBlob.size !== part.size ||
+          outputBlob.size > prepared.maxBytes) {
+        throw new Error(
+          "Output size verification failed for " + part.filename
+        );
+      }
+
+      const [csvStream,zipStream] = outputBlob.stream().tee();
+
+      // Both outputs read the same byte stream simultaneously.
+      await Promise.all([
+        csvStream.pipeTo(csvWritable),
+        zipWriter.add(part.filename,zipStream)
+      ]);
+
+      // Confirm the physical CSV file size after writing.
+      const savedFile = await csvHandle.getFile();
+
+      if (savedFile.size !== part.size ||
+          savedFile.size > prepared.maxBytes) {
+        throw new Error(
+          "Saved file verification failed for " + part.filename
+        );
+      }
+
+      savedSizes.push(savedFile.size);
+      processed += part.rawBytes;
+
+      setProgress(
+        "exportBar","exportStatus",
+        100 * processed / Math.max(total,1),
+        "Exporting " + (index+1) + " of " +
+        prepared.parts.length + ": " + part.filename
+      );
+    }
+
+    await zipWriter.close();
+
+    const zipFile = await zipHandle.getFile();
+
+    if (!zipFile.size) {
+      throw new Error("ZIP archive verification failed.");
+    }
+
+    const totalSaved = savedSizes.reduce((a,b)=>a+b,0);
+
+    if (totalSaved !== prepared.totalOutputBytes) {
+      throw new Error("Combined output size verification failed.");
+    }
+
+    const actualPath = outputFolder.name;
+
+    $("exportSuccess").textContent =
+      "EXPORT COMPLETED SUCCESSFULLY\n\n" +
+      "Folder: " + actualPath + "\n" +
+      "CSV files: " + prepared.parts.length + "\n" +
+      "Original records: " + prepared.recordCount.toLocaleString() + "\n" +
+      "ZIP archive: " + prepared.zipName + "\n" +
+      "ZIP size: " + formatBytes(zipFile.size) + "\n\n" +
+      "Verification passed: all CSV files are within the size limit, " +
+      "all source byte ranges were included in original order, and " +
+      "the saved file sizes match the preparation results. " +
+      "Repeated heading rows are intentional.";
+
+    $("exportSuccess").classList.remove("hidden");
+
+    setProgress(
+      "exportBar","exportStatus",100,
+      "All files exported and verified."
+    );
+
+  } catch (error) {
+    try {
+      if (zipWritable) await zipWritable.abort(error);
+    } catch (_) {}
+
+    if (error.name === "AbortError") {
+      $("exportStatus").textContent = "Folder selection cancelled.";
+    } else {
+      alert("Export failed:\n" + error.message);
+      $("exportStatus").textContent = "Export failed.";
+    }
+  } finally {
+    busy = false;
+    $("exportBtn").disabled = false;
+  }
+}
+
+$("exportBtn").addEventListener("click",exportSplit);
+</script>
+</body>
+</html>
